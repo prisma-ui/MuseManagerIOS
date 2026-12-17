@@ -1,0 +1,32 @@
+name: Build Muse Manager IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: unzip -q Muse.zip
+      - name: Set up xtool 1.24.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 https://github.com/xtool-org/xtool/releases/download/1.24.0/xtool.app.zip -o xtool.app.zip
+          echo 'a56e98d69dea02a97a17e609f0ae8771c57ffaab23f1d62513fd9ada222026b3  xtool.app.zip' | shasum -a 256 -c -
+          ditto -x -k xtool.app.zip .
+          echo "$RUNNER_TEMP/xtool.app/Contents/Resources/bin" >> "$GITHUB_PATH"
+          xcrun --sdk iphoneos --show-sdk-path
+          swift --version
+      - name: Test and package without Apple credentials
+        working-directory: MuseManager
+        run: bash Scripts/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuseManager-iOS17-unsigned
+          path: MuseManager/xtool/MuseManager.ipa
+          if-no-files-found: error
+          retention-days: 7
