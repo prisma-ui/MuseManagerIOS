@@ -1,5 +1,4 @@
-name: Build OrbitalDeck IPA
-
+name: Build IPA (unsigned)
 on:
   workflow_dispatch:
 
@@ -10,29 +9,33 @@ jobs:
   ipa:
     runs-on: macos-26
     timeout-minutes: 25
-
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Extract source code
-        run: unzip -q OrbitalDeck-Native.zip -d native
-
-      - name: Check Xcode
+      - name: Locate native source
+        id: source
+        shell: bash
         run: |
-          xcodebuild -version
-          swift --version
-          xcrun --sdk iphoneos --show-sdk-path
-
-      - name: Build unsigned IPA
-        working-directory: native
+          set -euo pipefail
+          src="$GITHUB_WORKSPACE"
+          if [[ -f OrbitalDeck-Native.zip ]]; then
+            src=$(mktemp -d "$RUNNER_TEMP/orbital.XXXXXXXX")
+            unzip -q OrbitalDeck-Native.zip -d "$src"
+          fi
+          test -f "$src/OrbitalDeck.xcodeproj/project.pbxproj"
+          test -f "$src/build-ipa.sh"
+          echo "path=$src" >> "$GITHUB_OUTPUT"
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build for iPhone and verify IPA
+        working-directory: ${{ steps.source.outputs.path }}
         run: bash build-ipa.sh
-
-      - uses: actions/upload-artifact@v4
+      - name: Save IPA
+        uses: actions/upload-artifact@v4
         with:
-          name: OrbitalDeck-iOS16-unsigned
-          path: native/build/OrbitalDeck-unsigned.ipa
-          if-no-files-found: error
-          retention-days: 7
+          name: OrbitalDeck-unsigned
+          path: ${{ steps.source.outputs.path }}/build/OrbitalDeck-unsigned.ipa
           compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
