@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: unzip -q Muse2.zip
+      - run: unzip -q Muse.zip
       - name: Set up xtool 1.24.0
         run: |
           cd "$RUNNER_TEMP"
